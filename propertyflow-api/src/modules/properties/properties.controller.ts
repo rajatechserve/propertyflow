@@ -1,0 +1,47 @@
+import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Property } from '@prisma/client';
+import { CurrentUser } from '../../common/decorators';
+import { uuidPipe } from '../../common/pipes/uuid-param';
+import { ApiErrors } from '../../common/swagger/envelope';
+import { AuthUser, Page } from '../../common/types';
+import { CreatePropertyDto, ListPropertiesQueryDto, UpdatePropertyDto } from './properties.dto';
+import { PropertiesService } from './properties.service';
+
+@ApiTags('properties')
+@ApiBearerAuth()
+@ApiErrors()
+@Controller('properties')
+export class PropertiesController {
+  constructor(private readonly service: PropertiesService) {}
+
+  @Get()
+  @ApiOperation({ summary: 'List properties (paginated, searchable)' })
+  list(@Query() query: ListPropertiesQueryDto): Promise<Page<Property>> {
+    return this.service.list(query);
+  }
+
+  @Get(':id')
+  get(@Param('id', uuidPipe()) id: string): Promise<Property> {
+    return this.service.get(id);
+  }
+
+  @Post()
+  create(@Body() dto: CreatePropertyDto, @CurrentUser() user: AuthUser): Promise<Property> {
+    return this.service.create(dto, user.id);
+  }
+
+  @Patch(':id')
+  update(
+    @Param('id', uuidPipe()) id: string,
+    @Body() dto: UpdatePropertyDto,
+    @CurrentUser() user: AuthUser,
+  ): Promise<Property> {
+    return this.service.update(id, dto, user.id);
+  }
+
+  @Delete(':id')
+  remove(@Param('id', uuidPipe()) id: string, @CurrentUser() user: AuthUser) {
+    return this.service.remove(id, user.id);
+  }
+}

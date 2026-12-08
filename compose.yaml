@@ -1,0 +1,89 @@
+name: propertyflow
+
+x-api-environment: &api-environment
+  NODE_ENV: production
+  PORT: "3000"
+  DATABASE_URL: postgresql://propertyflow:${DATABASE_PASSWORD:?Set DATABASE_PASSWORD}@db:5432/propertyflow?schema=public
+  JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
+  ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@propertyflow.com}
+  ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD}
+  CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:8080}
+  UPLOAD_DIR: /app/uploads
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: propertyflow
+      POSTGRES_USER: propertyflow
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD:?Set DATABASE_PASSWORD}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U propertyflow -d propertyflow"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks: [backend]
+
+  migrate:
+    build:
+      context: .
+      dockerfile: docker/api.Dockerfile
+      target: build
+    environment: *api-environment
+    command: ["sh", "-c", "npx prisma migrate deploy && npm run seed"]
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [backend]
+    restart: "no"
+
+  api:
+    build:
+      context: .
+      dockerfile: docker/api.Dockerfile
+      target: runtime
+    restart: unless-stopped
+    init: true
+    environment: *api-environment
+    volumes:
+      - uploads:/app/uploads
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://localhost:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    security_opt: ["no-new-privileges:true"]
+    networks: [backend, frontend]
+
+  web:
+    build:
+      context: .
+      dockerfile: docker/web.Dockerfile
+    restart: unless-stopped
+    ports:
+      - "${WEB_PORT:-8080}:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+    security_opt: ["no-new-privileges:true"]
+    networks: [frontend]
+
+volumes:
+  postgres-data:
+  uploads:
+
+networks:
+  backend:
+    internal: true
+  frontend:

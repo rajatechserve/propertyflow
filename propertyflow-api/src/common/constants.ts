@@ -1,0 +1,3 @@
+export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
+export const DEFAULT_TIMEZONE = 'Asia/Kolkata';
+export const BCRYPT_ROUNDS = 12;

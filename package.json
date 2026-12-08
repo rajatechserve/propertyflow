@@ -1,0 +1,22 @@
+{
+  "name": "propertyflow",
+  "version": "1.0.0",
+  "private": true,
+  "engines": { "node": ">=22 <23" },
+  "scripts": {
+    "setup": "npm --prefix propertyflow-api install && npm --prefix propertyflow-web install && npm --prefix propertyflow-mobile install",
+    "build": "npm --prefix propertyflow-api run build && npm --prefix propertyflow-web run build && npm --prefix propertyflow-mobile run build",
+    "test": "npm run test:harness && npm --prefix propertyflow-api test && npm --prefix propertyflow-web test && npm --prefix propertyflow-mobile test",
+    "lint": "npm --prefix propertyflow-api run lint && npm --prefix propertyflow-web run lint && npm --prefix propertyflow-mobile run lint",
+    "test:coverage": "npm --prefix propertyflow-api run test:cov",
+    "test:harness": "node --test tests/api/helpers.test.mjs tests/mobile/android-config.test.mjs",
+    "test:api": "node --test --test-concurrency=1 tests/api/auth.test.mjs tests/api/rental-lifecycle.test.mjs tests/api/documents-reports.test.mjs",
+    "test:e2e": "playwright test",
+    "format:check": "prettier --check .",
+    "format": "prettier --write ."
+  },
+  "devDependencies": {
+    "@playwright/test": "1.56.1",
+    "prettier": "3.6.2"
+  }
+}

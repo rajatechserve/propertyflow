@@ -1,0 +1,92 @@
+export type User = {
+  id: string;
+  email: string;
+  role: string;
+};
+
+export type LoginSession = {
+  accessToken: string;
+  user: User;
+};
+
+export type Property = {
+  id: string;
+  propertyName: string;
+  propertyType: string;
+  address: string;
+  city: string;
+  state: string;
+  pincode: string;
+};
+
+export type Tenant = {
+  id: string;
+  firstName: string;
+  lastName: string;
+  mobileNumber: string;
+  email?: string | null;
+};
+
+export type Invoice = {
+  id: string;
+  month: number;
+  year: number;
+  rentAmount: string;
+  paidAmount: string;
+  balance: string;
+  dueDate: string;
+  status: string;
+  agreement?: {
+    tenant?: Tenant;
+    property?: Property;
+    unit?: { unitNumber: string };
+  };
+};
+
+export type Payment = {
+  id: string;
+  amountPaid: string;
+  paymentDate: string;
+  paymentMode: string;
+  referenceNumber?: string | null;
+  invoice?: Invoice;
+};
+
+export type DashboardSummary = {
+  totalProperties: number;
+  totalUnits: number;
+  occupiedUnits: number;
+  vacantUnits: number;
+  totalTenants: number;
+  expectedRent: string | number;
+  collectedRent: string | number;
+  pendingRent: string | number;
+};
+
+export type CollectionRow = {
+  tenant: string;
+  rent: string | number;
+  collected: string | number;
+  balance: string | number;
+};
+
+export type OutstandingRow = {
+  tenant: string;
+  dueAmount: string | number;
+  daysOverdue: number;
+};
+
+export type PropertyPerformanceRow = {
+  property: string;
+  occupiedUnits: number;
+  vacantUnits: number;
+  expectedIncome: string | number;
+  collectedIncome: string | number;
+};
+
+export type Page<T> = {
+  items: T[];
+  total: number;
+  page: number;
+  limit: number;
+};

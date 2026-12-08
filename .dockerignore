@@ -1,0 +1,12 @@
+**/node_modules
+**/dist
+**/coverage
+**/.env
+**/.env.*
+**/uploads
+**/.expo
+**/android
+.git
+tests
+playwright-report
+test-results

@@ -1,0 +1,15 @@
+{
+  "expo": {
+    "name": "PropertyFlow",
+    "slug": "propertyflow-mobile",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "platforms": ["android"],
+    "android": {
+      "package": "com.propertyflow.mobile",
+      "usesCleartextTraffic": false
+    },
+    "plugins": ["expo-secure-store"]
+  }
+}

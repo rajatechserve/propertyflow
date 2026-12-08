@@ -1,0 +1,48 @@
+import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Tenant } from '@prisma/client';
+import { CurrentUser } from '../../common/decorators';
+import { PaginationQueryDto } from '../../common/dto/pagination-query.dto';
+import { uuidPipe } from '../../common/pipes/uuid-param';
+import { ApiErrors } from '../../common/swagger/envelope';
+import { AuthUser, Page } from '../../common/types';
+import { CreateTenantDto, UpdateTenantDto } from './tenants.dto';
+import { TenantsService } from './tenants.service';
+
+@ApiTags('tenants')
+@ApiBearerAuth()
+@ApiErrors()
+@Controller('tenants')
+export class TenantsController {
+  constructor(private readonly service: TenantsService) {}
+
+  @Get()
+  @ApiOperation({ summary: 'List tenants (paginated, searchable)' })
+  list(@Query() query: PaginationQueryDto): Promise<Page<Tenant>> {
+    return this.service.list(query);
+  }
+
+  @Get(':id')
+  get(@Param('id', uuidPipe()) id: string): Promise<Tenant> {
+    return this.service.get(id);
+  }
+
+  @Post()
+  create(@Body() dto: CreateTenantDto, @CurrentUser() user: AuthUser): Promise<Tenant> {
+    return this.service.create(dto, user.id);
+  }
+
+  @Patch(':id')
+  update(
+    @Param('id', uuidPipe()) id: string,
+    @Body() dto: UpdateTenantDto,
+    @CurrentUser() user: AuthUser,
+  ): Promise<Tenant> {
+    return this.service.update(id, dto, user.id);
+  }
+
+  @Delete(':id')
+  remove(@Param('id', uuidPipe()) id: string, @CurrentUser() user: AuthUser) {
+    return this.service.remove(id, user.id);
+  }
+}

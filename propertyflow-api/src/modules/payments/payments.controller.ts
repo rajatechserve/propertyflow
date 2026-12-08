@@ -1,0 +1,32 @@
+import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { CurrentUser } from '../../common/decorators';
+import { uuidPipe } from '../../common/pipes/uuid-param';
+import { ApiErrors } from '../../common/swagger/envelope';
+import { AuthUser } from '../../common/types';
+import { CreatePaymentDto, ListPaymentsQueryDto } from './payments.dto';
+import { PaymentsService } from './payments.service';
+
+@ApiTags('payments')
+@ApiBearerAuth()
+@ApiErrors()
+@Controller('payments')
+export class PaymentsController {
+  constructor(private readonly service: PaymentsService) {}
+
+  @Get()
+  list(@Query() query: ListPaymentsQueryDto) {
+    return this.service.list(query);
+  }
+
+  @Get(':id')
+  get(@Param('id', uuidPipe()) id: string) {
+    return this.service.get(id);
+  }
+
+  @Post()
+  @ApiOperation({ summary: 'Record a (partial) payment; overpayment is rejected' })
+  create(@Body() dto: CreatePaymentDto, @CurrentUser() user: AuthUser) {
+    return this.service.create(dto, user.id);
+  }
+}
