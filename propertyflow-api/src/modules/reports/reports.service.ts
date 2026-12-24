@@ -5,11 +5,31 @@ import { PeriodQueryDto } from '../../common/dto/period-query.dto';
 import { daysBetween, today } from '../../common/utils/dates';
 import { dec, fmt } from '../../common/utils/decimal';
 import { PrismaService } from '../../prisma/prisma.service';
+import { OrganizationContextService } from '../organizations/organization-context.service';
 
-export type ReportType = 'collection' | 'outstanding' | 'property-performance';
+export type ReportType =
+  | 'collection'
+  | 'outstanding'
+  | 'property-performance'
+  | 'income-expense'
+  | 'security-deposits';
 export type ReportRow = Record<string, string | number>;
 
 const COLUMNS: Record<ReportType, { key: string; title: string }[]> = {
+  'income-expense': [
+    { key: 'date', title: 'Date' },
+    { key: 'type', title: 'Type' },
+    { key: 'property', title: 'Property' },
+    { key: 'description', title: 'Description' },
+    { key: 'amount', title: 'Amount' },
+  ],
+  'security-deposits': [
+    { key: 'date', title: 'Date' },
+    { key: 'tenant', title: 'Tenant' },
+    { key: 'unit', title: 'Unit' },
+    { key: 'type', title: 'Type' },
+    { key: 'amount', title: 'Amount' },
+  ],
   collection: [
     { key: 'tenant', title: 'Tenant' },
     { key: 'property', title: 'Property' },
@@ -38,22 +58,30 @@ const COLUMNS: Record<ReportType, { key: string; title: string }[]> = {
 
 @Injectable()
 export class ReportsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly org: OrganizationContextService,
+  ) {}
 
   period(query: PeriodQueryDto): { month: number; year: number } {
     const now = today();
     return { month: query.month ?? now.getUTCMonth() + 1, year: query.year ?? now.getUTCFullYear() };
   }
 
-  rows(type: ReportType, query: PeriodQueryDto): Promise<ReportRow[]> {
+  async rows(type: ReportType, query: PeriodQueryDto, actor: string): Promise<ReportRow[]> {
+    const { organizationId } = await this.org.resolve(actor);
     const { month, year } = this.period(query);
     switch (type) {
       case 'collection':
-        return this.collection(month, year);
+        return this.collection(organizationId, month, year);
       case 'outstanding':
-        return this.outstanding(month, year);
+        return this.outstanding(organizationId, month, year);
+      case 'income-expense':
+        return this.incomeExpense(organizationId, month, year);
+      case 'security-deposits':
+        return this.securityDeposits(organizationId, month, year);
       default:
-        return this.propertyPerformance(month, year);
+        return this.propertyPerformance(organizationId, month, year);
     }
   }
 
@@ -61,9 +89,10 @@ export class ReportsService {
     type: ReportType,
     format: 'pdf' | 'excel',
     query: PeriodQueryDto,
+    actor: string,
   ): Promise<{ bytes: Buffer; contentType: string; filename: string }> {
     const { month, year } = this.period(query);
-    const rows = await this.rows(type, query);
+    const rows = await this.rows(type, query, actor);
     const base = `propertyflow-${type}-${year}-${String(month).padStart(2, '0')}`;
     if (format === 'excel') {
       return {
@@ -79,9 +108,9 @@ export class ReportsService {
     };
   }
 
-  private async invoices(month: number, year: number) {
+  private async invoices(organizationId: string, month: number, year: number) {
     return this.prisma.invoice.findMany({
-      where: { isDeleted: false, month, year },
+      where: { isDeleted: false, organizationId, month, year },
       include: {
         agreement: { include: { tenant: true, property: true, unit: true } },
       },
@@ -89,8 +118,47 @@ export class ReportsService {
     });
   }
 
-  private async collection(month: number, year: number): Promise<ReportRow[]> {
-    return (await this.invoices(month, year)).map((i) => ({
+  private async incomeExpense(organizationId: string, month: number, year: number): Promise<ReportRow[]> {
+    const entries = await this.prisma.accountingEntry.findMany({
+      where: {
+        organizationId,
+        entryDate: { gte: new Date(Date.UTC(year, month - 1, 1)), lt: new Date(Date.UTC(year, month, 1)) },
+      },
+      include: { property: { select: { propertyName: true } } },
+      orderBy: { entryDate: 'asc' },
+    });
+    return entries.map((e) => ({
+      date: e.entryDate.toISOString().slice(0, 10),
+      type: e.type,
+      property: e.property?.propertyName ?? '-',
+      description: e.description,
+      amount: fmt(e.amount),
+    }));
+  }
+
+  private async securityDeposits(organizationId: string, month: number, year: number): Promise<ReportRow[]> {
+    const rows = await this.prisma.securityDepositTransaction.findMany({
+      where: {
+        organizationId,
+        transactionDate: {
+          gte: new Date(Date.UTC(year, month - 1, 1)),
+          lt: new Date(Date.UTC(year, month, 1)),
+        },
+      },
+      include: { agreement: { include: { tenant: true, unit: true } } },
+      orderBy: { transactionDate: 'asc' },
+    });
+    return rows.map((r) => ({
+      date: r.transactionDate.toISOString().slice(0, 10),
+      tenant: `${r.agreement.tenant.firstName} ${r.agreement.tenant.lastName}`,
+      unit: r.agreement.unit.unitNumber,
+      type: r.type,
+      amount: fmt(r.amount),
+    }));
+  }
+
+  private async collection(organizationId: string, month: number, year: number): Promise<ReportRow[]> {
+    return (await this.invoices(organizationId, month, year)).map((i) => ({
       tenant: `${i.agreement.tenant.firstName} ${i.agreement.tenant.lastName}`,
       property: i.agreement.property.propertyName,
       unit: i.agreement.unit.unitNumber,
@@ -101,9 +169,9 @@ export class ReportsService {
     }));
   }
 
-  private async outstanding(month: number, year: number): Promise<ReportRow[]> {
+  private async outstanding(organizationId: string, month: number, year: number): Promise<ReportRow[]> {
     const now = today();
-    return (await this.invoices(month, year))
+    return (await this.invoices(organizationId, month, year))
       .filter((i) => dec(i.rentAmount).gt(dec(i.paidAmount)))
       .map((i) => ({
         tenant: `${i.agreement.tenant.firstName} ${i.agreement.tenant.lastName}`,
@@ -115,13 +183,13 @@ export class ReportsService {
       }));
   }
 
-  private async propertyPerformance(month: number, year: number): Promise<ReportRow[]> {
+  private async propertyPerformance(organizationId: string, month: number, year: number): Promise<ReportRow[]> {
     const properties = await this.prisma.property.findMany({
-      where: { isDeleted: false },
+      where: { isDeleted: false, organizationId },
       include: { units: { where: { isDeleted: false } } },
       orderBy: { propertyName: 'asc' },
     });
-    const invoices = await this.invoices(month, year);
+    const invoices = await this.invoices(organizationId, month, year);
     return properties.map((p) => {
       const own = invoices.filter((i) => i.agreement.propertyId === p.id);
       const sum = (pick: (i: (typeof own)[number]) => unknown) =>

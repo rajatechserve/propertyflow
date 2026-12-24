@@ -15,13 +15,13 @@ export class PaymentsController {
   constructor(private readonly service: PaymentsService) {}
 
   @Get()
-  list(@Query() query: ListPaymentsQueryDto) {
-    return this.service.list(query);
+  list(@Query() query: ListPaymentsQueryDto, @CurrentUser() user: AuthUser) {
+    return this.service.list(query, user.id);
   }
 
   @Get(':id')
-  get(@Param('id', uuidPipe()) id: string) {
-    return this.service.get(id);
+  get(@Param('id', uuidPipe()) id: string, @CurrentUser() user: AuthUser) {
+    return this.service.get(id, user.id);
   }
 
   @Post()

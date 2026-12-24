@@ -30,22 +30,23 @@ export class DocumentsController {
   constructor(private readonly service: DocumentsService) {}
 
   @Get()
-  list(@Query() query: ListDocumentsQueryDto) {
-    return this.service.list(query);
+  list(@Query() query: ListDocumentsQueryDto, @CurrentUser() user: AuthUser) {
+    return this.service.list(query, user.id);
   }
 
   @Get(':id')
-  get(@Param('id', uuidPipe()) id: string) {
-    return this.service.get(id);
+  get(@Param('id', uuidPipe()) id: string, @CurrentUser() user: AuthUser) {
+    return this.service.get(id, user.id);
   }
 
   @Get(':id/download')
   @ApiOperation({ summary: 'Authenticated download of the stored file' })
   async download(
     @Param('id', uuidPipe()) id: string,
+    @CurrentUser() user: AuthUser,
     @Res({ passthrough: true }) res: Response,
   ): Promise<StreamableFile> {
-    const { doc, bytes } = await this.service.read(id);
+    const { doc, bytes } = await this.service.read(id, user.id);
     res.set({
       'Content-Type': doc.mimeType,
       'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(doc.originalName)}`,

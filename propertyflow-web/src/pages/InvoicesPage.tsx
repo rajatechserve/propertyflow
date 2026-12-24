@@ -23,6 +23,7 @@ import { useState } from 'react';
 import { get, post } from '../api/client';
 import { INVOICE_STATUSES, PAYMENT_MODES, type Invoice, type Paginated } from '../types';
 import { errorMessage } from '../utils/errors';
+import { openCheckout, type CheckoutOrder } from '../utils/razorpay';
 import { formatDate, formatMoney, fullName, humanizeEnum, monthName } from '../utils/format';
 
 const now = new Date();
@@ -56,14 +57,21 @@ export default function InvoicesPage() {
   });
 
   const pay = useMutation({
-    mutationFn: () =>
-      post('/payments', {
+    mutationFn: async () => {
+      if (mode === 'ONLINE') {
+        const order = await post<CheckoutOrder>('/gateway/razorpay/orders', { invoiceId: paying?.id, amount });
+        const result = await openCheckout(order, 'PropertyFlow', 'Rent payment');
+        if (result) await post('/gateway/razorpay/verify', result);
+        return;
+      }
+      await post('/payments', {
         invoiceId: paying?.id,
         amountPaid: amount,
         paymentDate: new Date().toISOString().slice(0, 10),
         paymentMode: mode,
         referenceNumber: reference || undefined,
-      }),
+      });
+    },
     onSuccess: () => {
       setPaying(null);
       void qc.invalidateQueries({ queryKey: ['invoices'] });

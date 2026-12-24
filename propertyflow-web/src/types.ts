@@ -2,7 +2,7 @@ export type PropertyType = 'APARTMENT' | 'INDEPENDENT_HOUSE' | 'COMMERCIAL' | 'P
 export type UnitStatus = 'OCCUPIED' | 'VACANT';
 export type AgreementStatus = 'ACTIVE' | 'EXPIRED' | 'TERMINATED';
 export type InvoiceStatus = 'PENDING' | 'PARTIAL' | 'PAID' | 'OVERDUE';
-export type PaymentMode = 'CASH' | 'UPI' | 'CHEQUE' | 'BANK_TRANSFER';
+export type PaymentMode = 'CASH' | 'UPI' | 'CHEQUE' | 'BANK_TRANSFER' | 'ONLINE';
 export type DocumentType = 'AADHAAR' | 'PAN' | 'RENTAL_AGREEMENT' | 'PROPERTY';
 
 export const PROPERTY_TYPES: PropertyType[] = [
@@ -15,7 +15,7 @@ export const PROPERTY_TYPES: PropertyType[] = [
 export const UNIT_STATUSES: UnitStatus[] = ['OCCUPIED', 'VACANT'];
 export const AGREEMENT_STATUSES: AgreementStatus[] = ['ACTIVE', 'EXPIRED', 'TERMINATED'];
 export const INVOICE_STATUSES: InvoiceStatus[] = ['PENDING', 'PARTIAL', 'PAID', 'OVERDUE'];
-export const PAYMENT_MODES: PaymentMode[] = ['CASH', 'UPI', 'CHEQUE', 'BANK_TRANSFER'];
+export const PAYMENT_MODES: PaymentMode[] = ['CASH', 'UPI', 'CHEQUE', 'BANK_TRANSFER', 'ONLINE'];
 export const DOCUMENT_TYPES: DocumentType[] = ['AADHAAR', 'PAN', 'RENTAL_AGREEMENT', 'PROPERTY'];
 
 export type Role = string;

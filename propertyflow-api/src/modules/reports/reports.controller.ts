@@ -1,11 +1,19 @@
 import { Controller, Get, Param, ParseEnumPipe, Query, Res, StreamableFile } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
 import { Response } from 'express';
+import { CurrentUser } from '../../common/decorators';
 import { ExportQueryDto, PeriodQueryDto } from '../../common/dto/period-query.dto';
 import { ApiErrors } from '../../common/swagger/envelope';
+import { AuthUser } from '../../common/types';
 import { ReportRow, ReportsService, ReportType } from './reports.service';
 
-const TYPES: ReportType[] = ['collection', 'outstanding', 'property-performance'];
+const TYPES: ReportType[] = [
+  'collection',
+  'outstanding',
+  'property-performance',
+  'income-expense',
+  'security-deposits',
+];
 const typePipe = () => new ParseEnumPipe(Object.fromEntries(TYPES.map((t) => [t, t])));
 
 @ApiTags('reports')
@@ -18,8 +26,12 @@ export class ReportsController {
   @Get(':type')
   @ApiParam({ name: 'type', enum: TYPES })
   @ApiOperation({ summary: 'Period report rows' })
-  rows(@Param('type', typePipe()) type: ReportType, @Query() query: PeriodQueryDto): Promise<ReportRow[]> {
-    return this.service.rows(type, query);
+  rows(
+    @Param('type', typePipe()) type: ReportType,
+    @Query() query: PeriodQueryDto,
+    @CurrentUser() user: AuthUser,
+  ): Promise<ReportRow[]> {
+    return this.service.rows(type, query, user.id);
   }
 
   @Get(':type/export')
@@ -28,9 +40,10 @@ export class ReportsController {
   async export(
     @Param('type', typePipe()) type: ReportType,
     @Query() query: ExportQueryDto,
+    @CurrentUser() user: AuthUser,
     @Res({ passthrough: true }) res: Response,
   ): Promise<StreamableFile> {
-    const file = await this.service.export(type, query.format, query);
+    const file = await this.service.export(type, query.format, query, user.id);
     res.set({
       'Content-Type': file.contentType,
       'Content-Disposition': `attachment; filename="${file.filename}"`,

@@ -6,6 +6,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import { acceptInvitation, errorMessage } from '../api/client';
 import { AppButton, Field, Notice } from '../components/ui';
 import { colors } from '../theme';
 import { validateCredentials } from '../utils/validation';
@@ -22,6 +23,31 @@ export function LoginScreen({
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [validation, setValidation] = useState('');
+  const [inviting, setInviting] = useState(false);
+  const [token, setToken] = useState('');
+  const [info, setInfo] = useState('');
+  const [working, setWorking] = useState(false);
+
+  async function acceptInvite() {
+    const normalizedEmail = email.trim().toLowerCase();
+    const invalid = validateCredentials(normalizedEmail, password);
+    if (invalid || token.trim().length < 20) {
+      setValidation(invalid || 'Enter the invitation code you received.');
+      return;
+    }
+    setValidation('');
+    setWorking(true);
+    try {
+      await acceptInvitation({ token: token.trim(), email: normalizedEmail, password });
+      setInfo('Account created. You can sign in now.');
+      setInviting(false);
+      setToken('');
+    } catch (reason) {
+      setValidation(errorMessage(reason));
+    } finally {
+      setWorking(false);
+    }
+  }
 
   function submit() {
     const normalizedEmail = email.trim().toLowerCase();
@@ -44,7 +70,7 @@ export function LoginScreen({
           <Text style={styles.markText}>PF</Text>
         </View>
         <Text style={styles.title}>Welcome back</Text>
-        <Text style={styles.subtitle}>Sign in to manage your rental properties.</Text>
+        <Text style={styles.subtitle}>Sign in to PropertyFlow.</Text>
         {validation || error ? <Notice message={validation || error} /> : null}
         <Field
           label="Email"
@@ -60,8 +86,26 @@ export function LoginScreen({
           placeholder="Enter your password"
           secureTextEntry
         />
-        <AppButton title="Sign in" onPress={submit} disabled={busy} style={styles.submit} />
-        <Text style={styles.footer}>PropertyFlow Landlord Portal</Text>
+        {info ? <Notice message={info} tone="success" /> : null}
+        {inviting ? (
+          <Field label="Invitation code" value={token} onChangeText={setToken} placeholder="Paste your code" />
+        ) : null}
+        <AppButton
+          title={inviting ? 'Create account' : 'Sign in'}
+          onPress={inviting ? () => void acceptInvite() : submit}
+          disabled={busy || working}
+          style={styles.submit}
+        />
+        <AppButton
+          title={inviting ? 'Back to sign in' : 'I have an invitation'}
+          secondary
+          onPress={() => {
+            setInviting(!inviting);
+            setValidation('');
+            setInfo('');
+          }}
+        />
+        <Text style={styles.footer}>PropertyFlow</Text>
       </View>
     </KeyboardAvoidingView>
   );

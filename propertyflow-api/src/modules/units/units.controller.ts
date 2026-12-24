@@ -16,13 +16,13 @@ export class UnitsController {
 
   @Get()
   @ApiOperation({ summary: 'List units (paginated, filter by property/status)' })
-  list(@Query() query: ListUnitsQueryDto) {
-    return this.service.list(query);
+  list(@Query() query: ListUnitsQueryDto, @CurrentUser() user: AuthUser) {
+    return this.service.list(query, user.id);
   }
 
   @Get(':id')
-  get(@Param('id', uuidPipe()) id: string) {
-    return this.service.get(id);
+  get(@Param('id', uuidPipe()) id: string, @CurrentUser() user: AuthUser) {
+    return this.service.get(id, user.id);
   }
 
   @Post()

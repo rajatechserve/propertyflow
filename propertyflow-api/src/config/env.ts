@@ -7,6 +7,14 @@ export interface AppEnv {
   corsOrigins: string[];
   uploadDir: string;
   swaggerEnabled: boolean;
+  razorpayKeyId: string;
+  razorpayKeySecret: string;
+  razorpayWebhookSecret: string;
+  whatsappApiUrl: string;
+  whatsappApiToken: string;
+  smsApiUrl: string;
+  smsApiKey: string;
+  appBaseUrl: string;
 }
 
 export function validateEnv(raw: Record<string, unknown>): Record<string, unknown> {
@@ -43,5 +51,13 @@ export function loadEnv(source: Record<string, unknown> = process.env): AppEnv {
       .filter(Boolean),
     uploadDir: s('UPLOAD_DIR', './uploads'),
     swaggerEnabled: s('SWAGGER_ENABLED', 'true') !== 'false',
+    razorpayKeyId: s('RAZORPAY_KEY_ID'),
+    razorpayKeySecret: s('RAZORPAY_KEY_SECRET'),
+    razorpayWebhookSecret: s('RAZORPAY_WEBHOOK_SECRET'),
+    whatsappApiUrl: s('WHATSAPP_API_URL'),
+    whatsappApiToken: s('WHATSAPP_API_TOKEN'),
+    smsApiUrl: s('SMS_API_URL'),
+    smsApiKey: s('SMS_API_KEY'),
+    appBaseUrl: s('APP_BASE_URL', 'http://localhost:8080'),
   };
 }

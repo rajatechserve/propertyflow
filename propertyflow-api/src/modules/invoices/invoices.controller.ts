@@ -16,8 +16,8 @@ export class InvoicesController {
 
   @Get()
   @ApiOperation({ summary: 'List invoices (filter by month, year, status)' })
-  list(@Query() query: ListInvoicesQueryDto) {
-    return this.service.list(query);
+  list(@Query() query: ListInvoicesQueryDto, @CurrentUser() user: AuthUser) {
+    return this.service.list(query, user.id);
   }
 
   @Post('generate')
@@ -28,7 +28,7 @@ export class InvoicesController {
   }
 
   @Get(':id')
-  get(@Param('id', uuidPipe()) id: string) {
-    return this.service.get(id);
+  get(@Param('id', uuidPipe()) id: string, @CurrentUser() user: AuthUser) {
+    return this.service.get(id, user.id);
   }
 }

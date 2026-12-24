@@ -16,13 +16,13 @@ export class AgreementsController {
 
   @Get()
   @ApiOperation({ summary: 'List agreements' })
-  list(@Query() query: ListAgreementsQueryDto) {
-    return this.service.list(query);
+  list(@Query() query: ListAgreementsQueryDto, @CurrentUser() user: AuthUser) {
+    return this.service.list(query, user.id);
   }
 
   @Get(':id')
-  get(@Param('id', uuidPipe()) id: string) {
-    return this.service.get(id);
+  get(@Param('id', uuidPipe()) id: string, @CurrentUser() user: AuthUser) {
+    return this.service.get(id, user.id);
   }
 
   @Post()

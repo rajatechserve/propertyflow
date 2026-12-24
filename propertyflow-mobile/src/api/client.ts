@@ -124,7 +124,7 @@ export async function recordPayment(input: {
   invoiceId: string;
   amountPaid: number;
   paymentDate: string;
-  paymentMode: 'CASH' | 'UPI' | 'CHEQUE' | 'BANK_TRANSFER';
+  paymentMode: 'CASH' | 'UPI' | 'CHEQUE' | 'BANK_TRANSFER' | 'ONLINE';
   referenceNumber?: string;
 }) {
   return data<Payment>(http.post('/payments', input));
@@ -176,4 +176,28 @@ export async function downloadReport(
 
 export function errorMessage(error: unknown) {
   return error instanceof Error ? error.message : 'An unexpected error occurred.';
+}
+
+export async function listOf<T>(path: string, params: PageParams = {}) {
+  return data<Page<T>>(http.get(`${path}${queryString(params)}`));
+}
+
+export async function postTo<T>(path: string, body?: unknown) {
+  return data<T>(http.post(path, body));
+}
+
+export async function patchTo<T>(path: string, body?: unknown) {
+  return data<T>(http.patch(path, body));
+}
+
+export async function getFrom<T>(path: string) {
+  return data<T>(http.get(path));
+}
+
+export async function acceptInvitation(input: { token: string; email?: string; password: string }) {
+  return data<{ done: boolean; email: string }>(http.post('/invitations/accept', input));
+}
+
+export async function registerDevice(token: string, platform: 'ios' | 'android') {
+  return data<{ registered: boolean }>(http.post('/devices', { token, platform }));
 }
