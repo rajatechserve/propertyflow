@@ -85,6 +85,38 @@ See each package guide for exact package-local commands. For manual Prisma comma
 
 Swagger is served at `/api/docs`; health readiness is `/api/health`. The development-only initial account is `admin@propertyflow.com` with the password specified in the requirements. Production seed requires an environment-supplied password and must not use that development password. Seeding should not reset an existing admin's password.
 
+### PostgreSQL database scripts and demo data
+
+The following is for a **new development database**, not a production or existing database. Install the PostgreSQL client and configure `DATABASE_URL` securely using the target host, port, user, URL-encoded password and database `propertyflow` with `?schema=public`. Do not commit credentials. Authenticate `psql` through a secure password mechanism such as a protected password file or its password prompt.
+
+Set the `PGHOST`, `PGPORT` and `PGUSER` environment variables for `psql`. From the repository root, create the database and ensure the schema exists:
+
+```sh
+psql -X -v ON_ERROR_STOP=1 -d postgres -f propertyflow-api/prisma/sql/create-database.sql
+psql -X -v ON_ERROR_STOP=1 -d propertyflow -f propertyflow-api/prisma/sql/schema.sql
+```
+
+The creation script intentionally fails if `propertyflow` already exists. It never drops or replaces a database. Apply table definitions and constraints using Prisma so its migration history is recorded, then create the admin account:
+
+```sh
+cd propertyflow-api
+npx prisma generate
+npx prisma migrate deploy
+npm run seed
+cd ..
+```
+
+The canonical table definitions, enums, indexes and constraints are in [the Prisma migration](propertyflow-api/prisma/migrations/20260101000000_init/migration.sql), and the ORM model is in [schema.prisma](propertyflow-api/prisma/schema.prisma). The separate [admin seed](propertyflow-api/prisma/seed.ts) uses `ADMIN_EMAIL` and `ADMIN_PASSWORD`; set a unique password even for a shared development server. Without `ADMIN_PASSWORD`, a development-only default is used. Change it before exposing the service. In production, the seed requires a unique password.
+
+Optionally populate and verify the demonstration rental ledger:
+
+```sh
+psql -X -v ON_ERROR_STOP=1 -d propertyflow -f propertyflow-api/prisma/sql/seed.sql
+psql -X -v ON_ERROR_STOP=1 -d propertyflow -f propertyflow-api/prisma/sql/verify.sql
+```
+
+The demo seed is transactional and deliberately fails if rerun; it must not be used on live data. The verification script checks the expected demo records and their payment totals immediately after seeding. `Document` is intentionally empty because document records must refer to actual files in `UPLOAD_DIR`; `RevokedToken` is populated by real logout events. The old standalone `init.sql` is no longer used: applying it directly would bypass migration history and omit business constraints.
+
 ### Docker deployment
 
 Set `DATABASE_PASSWORD`, `JWT_SECRET`, `ADMIN_PASSWORD` and your permitted origin, then:
