@@ -9,7 +9,7 @@ import { ResponseEnvelopeInterceptor } from './common/interceptors/response-enve
 import { loadEnv } from './config/env';
 
 async function bootstrap(): Promise<void> {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create(AppModule, { rawBody: true });
   const env = loadEnv();
 
   app.setGlobalPrefix('api');

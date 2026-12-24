@@ -8,6 +8,7 @@ import { MAX_UPLOAD_BYTES } from '../../common/constants';
 import { Page } from '../../common/types';
 import { skipOf, toPage } from '../../common/utils/pagination';
 import { PrismaService } from '../../prisma/prisma.service';
+import { OrganizationContextService } from '../organizations/organization-context.service';
 import { ListDocumentsQueryDto, UploadDocumentDto } from './documents.dto';
 
 interface UploadedFile {
@@ -42,13 +43,15 @@ export class DocumentsService {
 
   constructor(
     private readonly prisma: PrismaService,
+    private readonly org: OrganizationContextService,
     config: ConfigService,
   ) {
     this.root = resolve(config.get<string>('UPLOAD_DIR') || './uploads');
   }
 
-  async list(query: ListDocumentsQueryDto): Promise<Page<ReturnType<typeof present>>> {
-    const where: Prisma.DocumentWhereInput = { isDeleted: false };
+  async list(query: ListDocumentsQueryDto, actor: string): Promise<Page<ReturnType<typeof present>>> {
+    const { organizationId } = await this.org.resolve(actor);
+    const where: Prisma.DocumentWhereInput = { isDeleted: false, organizationId };
     if (query.type) where.type = query.type;
     if (query.tenantId) where.tenantId = query.tenantId;
     if (query.propertyId) where.propertyId = query.propertyId;
@@ -66,8 +69,8 @@ export class DocumentsService {
     return toPage(items.map(present), total, query.page, query.limit);
   }
 
-  async get(id: string): Promise<ReturnType<typeof present>> {
-    return present(await this.find(id));
+  async get(id: string, actor: string): Promise<ReturnType<typeof present>> {
+    return present(await this.find(id, actor));
   }
 
   async upload(
@@ -83,13 +86,15 @@ export class DocumentsService {
     // Trust file content, not the client-declared MIME type.
     const kind = SIGNATURES.find((s) => s.match(file.buffer));
     if (!kind) throw new BadRequestException('Only PDF, PNG and JPEG files are accepted');
-    await this.assertLinks(dto);
+    const { organizationId } = await this.org.resolve(actor);
+    await this.assertLinks(dto, organizationId);
 
     await fs.mkdir(this.root, { recursive: true });
     const storedName = `${randomUUID()}.${kind.ext}`;
     await fs.writeFile(join(this.root, storedName), file.buffer, { mode: 0o600 });
     const created = await this.prisma.document.create({
       data: {
+        organizationId,
         type: dto.type,
         originalName: file.originalname.slice(0, 255),
         mimeType: kind.mime,
@@ -106,8 +111,8 @@ export class DocumentsService {
     return present(created);
   }
 
-  async read(id: string): Promise<{ doc: Document; bytes: Buffer }> {
-    const doc = await this.find(id);
+  async read(id: string, actor: string): Promise<{ doc: Document; bytes: Buffer }> {
+    const doc = await this.find(id, actor);
     try {
       return { doc, bytes: await fs.readFile(join(this.root, doc.filePath)) };
     } catch {
@@ -116,32 +121,28 @@ export class DocumentsService {
   }
 
   async remove(id: string, actor: string): Promise<{ done: boolean }> {
-    const doc = await this.find(id);
+    const doc = await this.find(id, actor);
     await this.prisma.document.update({ where: { id }, data: { isDeleted: true, updatedBy: actor } });
     await fs.rm(join(this.root, doc.filePath), { force: true });
     return { done: true };
   }
 
-  private async find(id: string): Promise<Document> {
-    const doc = await this.prisma.document.findFirst({ where: { id, isDeleted: false } });
+  private async find(id: string, actor: string): Promise<Document> {
+    const { organizationId } = await this.org.resolve(actor);
+    const doc = await this.prisma.document.findFirst({ where: { id, isDeleted: false, organizationId } });
     if (!doc) throw new NotFoundException('Document not found');
     return doc;
   }
 
-  private async assertLinks(dto: UploadDocumentDto): Promise<void> {
-    if (dto.tenantId && !(await this.prisma.tenant.count({ where: { id: dto.tenantId, isDeleted: false } }))) {
+  private async assertLinks(dto: UploadDocumentDto, organizationId: string): Promise<void> {
+    const scoped = { isDeleted: false, organizationId };
+    if (dto.tenantId && !(await this.prisma.tenant.count({ where: { id: dto.tenantId, ...scoped } }))) {
       throw new NotFoundException('Tenant not found');
     }
-    if (
-      dto.propertyId &&
-      !(await this.prisma.property.count({ where: { id: dto.propertyId, isDeleted: false } }))
-    ) {
+    if (dto.propertyId && !(await this.prisma.property.count({ where: { id: dto.propertyId, ...scoped } }))) {
       throw new NotFoundException('Property not found');
     }
-    if (
-      dto.agreementId &&
-      !(await this.prisma.agreement.count({ where: { id: dto.agreementId, isDeleted: false } }))
-    ) {
+    if (dto.agreementId && !(await this.prisma.agreement.count({ where: { id: dto.agreementId, ...scoped } }))) {
       throw new NotFoundException('Agreement not found');
     }
   }

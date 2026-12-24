@@ -5,6 +5,7 @@ import { parseDateOnly, today } from '../../common/utils/dates';
 import { withMoney } from '../../common/utils/decimal';
 import { skipOf, toPage } from '../../common/utils/pagination';
 import { PrismaService } from '../../prisma/prisma.service';
+import { OrganizationContextService } from '../organizations/organization-context.service';
 import { CreateAgreementDto, ListAgreementsQueryDto, UpdateAgreementDto } from './agreements.dto';
 
 const MONEY = ['monthlyRent', 'securityDeposit'] as const;
@@ -18,10 +19,14 @@ type AgreementFull = Prisma.AgreementGetPayload<{ include: typeof INCLUDE }>;
 
 @Injectable()
 export class AgreementsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly org: OrganizationContextService,
+  ) {}
 
-  async list(query: ListAgreementsQueryDto): Promise<Page<AgreementFull>> {
-    const where: Prisma.AgreementWhereInput = { isDeleted: false };
+  async list(query: ListAgreementsQueryDto, actor: string): Promise<Page<AgreementFull>> {
+    const { organizationId } = await this.org.resolve(actor);
+    const where: Prisma.AgreementWhereInput = { isDeleted: false, organizationId };
     if (query.status) where.status = query.status;
     if (query.tenantId) where.tenantId = query.tenantId;
     if (query.propertyId) where.propertyId = query.propertyId;
@@ -53,9 +58,10 @@ export class AgreementsService {
     );
   }
 
-  async get(id: string): Promise<AgreementFull> {
+  async get(id: string, actor: string): Promise<AgreementFull> {
+    const { organizationId } = await this.org.resolve(actor);
     const agreement = await this.prisma.agreement.findFirst({
-      where: { id, isDeleted: false },
+      where: { id, isDeleted: false, organizationId },
       include: INCLUDE,
     });
     if (!agreement) throw new NotFoundException('Agreement not found');
@@ -63,14 +69,15 @@ export class AgreementsService {
   }
 
   async create(dto: CreateAgreementDto, actor: string): Promise<AgreementFull> {
+    const { organizationId } = await this.org.resolve(actor);
     const start = parseDateOnly(dto.startDate);
     const end = parseDateOnly(dto.endDate);
     if (end <= start) throw new BadRequestException('endDate must be after startDate');
 
     const id = await this.prisma.$transaction(async (tx) => {
       const [tenant, unit] = await Promise.all([
-        tx.tenant.findFirst({ where: { id: dto.tenantId, isDeleted: false } }),
-        tx.unit.findFirst({ where: { id: dto.unitId, isDeleted: false } }),
+        tx.tenant.findFirst({ where: { id: dto.tenantId, isDeleted: false, organizationId } }),
+        tx.unit.findFirst({ where: { id: dto.unitId, isDeleted: false, organizationId } }),
       ]);
       if (!tenant) throw new NotFoundException('Tenant not found');
       if (!unit) throw new NotFoundException('Unit not found');
@@ -86,6 +93,7 @@ export class AgreementsService {
 
       const created = await tx.agreement.create({
         data: {
+          organizationId,
           tenantId: dto.tenantId,
           propertyId: dto.propertyId,
           unitId: dto.unitId,
@@ -101,11 +109,11 @@ export class AgreementsService {
       await tx.unit.update({ where: { id: dto.unitId }, data: { status: 'OCCUPIED', updatedBy: actor } });
       return created.id;
     });
-    return this.get(id);
+    return this.get(id, actor);
   }
 
   async update(id: string, dto: UpdateAgreementDto, actor: string): Promise<AgreementFull> {
-    const current = await this.get(id);
+    const current = await this.get(id, actor);
     const data: Prisma.AgreementUpdateInput = { updatedBy: actor };
     if (dto.endDate) {
       const end = parseDateOnly(dto.endDate);
@@ -133,11 +141,11 @@ export class AgreementsService {
       }
       await tx.agreement.update({ where: { id }, data });
     });
-    return this.get(id);
+    return this.get(id, actor);
   }
 
   async remove(id: string, actor: string): Promise<{ done: boolean }> {
-    const current = await this.get(id);
+    const current = await this.get(id, actor);
     await this.prisma.$transaction(async (tx) => {
       await tx.agreement.update({ where: { id }, data: { isDeleted: true, updatedBy: actor } });
       if (current.status === 'ACTIVE') {

@@ -14,7 +14,7 @@ Property rental management for a single landlord/admin, with a NestJS API, React
 | [docker](docker) | Multi-stage API/web images and same-origin nginx reverse proxy |
 | [tests](tests) | Real-API and Chromium browser acceptance journeys |
 
-This is a single-user-domain V1, not a multi-tenant SaaS. Subscription billing, external payment gateways, messaging, maintenance, accounting, AI and separate tenant/owner apps are not included. Cloud storage providers can be added behind the API storage interface; V1 stores files locally.
+The existing API remains V1-compatible, while the additive `20261224160000_saas_foundation` migration provides the database foundation for organization isolation, configurable subscriptions, payment gateway records, notifications, visitors, maintenance, accounting and security deposits. Organization-scoped API/web modules implemented so far: organization context, subscription plans/usage, visitors (approval, check-in/out) and maintenance (status workflow, expenses posted to accounting). These require the user to belong to an organization (created by `prisma/sql/seed.sql` for the demo admin). Razorpay, WhatsApp/SMS, accounting reports, mobile roles and scoping of the legacy V1 modules are still pending.
 
 ## Prerequisites
 
@@ -60,6 +60,13 @@ Set configuration through your approved secret manager or process environment. C
 | `WEB_PORT` | Compose | Published web port |
 | `VITE_API_URL` | Web build | API base URL, including `/api`; use `/api` behind nginx |
 | `EXPO_PUBLIC_API_URL` | Mobile build | API base URL reachable from the Android device |
+| `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` | API | Razorpay orders; without them online payment endpoints return 503 |
+| `RAZORPAY_WEBHOOK_SECRET` | API | Verifies `POST /api/gateway/razorpay/webhook` (raw-body HMAC) |
+| `WHATSAPP_API_URL`, `WHATSAPP_API_TOKEN` | API | HTTP WhatsApp gateway (`POST {to,message}`, bearer token); unset = log-only outside production |
+| `SMS_API_URL`, `SMS_API_KEY` | API | HTTP SMS gateway, same contract |
+| `APP_BASE_URL` | API | Web origin used in tenant invitation links |
+
+Existing single-landlord data must be assigned to an organization once, using `prisma/sql/backfill-organization.sql`; rows without an organization are invisible to the API.
 
 Never include JWT secrets, database passwords or bootstrap credentials in source control. Mobile public build variables and Vite variables are not secret storage.
 
@@ -115,7 +122,7 @@ psql -X -v ON_ERROR_STOP=1 -d propertyflow -f propertyflow-api/prisma/sql/seed.s
 psql -X -v ON_ERROR_STOP=1 -d propertyflow -f propertyflow-api/prisma/sql/verify.sql
 ```
 
-The demo seed is transactional and deliberately fails if rerun; it must not be used on live data. The verification script checks the expected demo records and their payment totals immediately after seeding. `Document` is intentionally empty because document records must refer to actual files in `UPLOAD_DIR`; `RevokedToken` is populated by real logout events. The old standalone `init.sql` is no longer used: applying it directly would bypass migration history and omit business constraints.
+The demo seed is transactional and deliberately fails if rerun; it must not be used on live data. It uses anonymized values based on the supplied workbook workflow: room occupancy, advances/security deposits, rent and utility-style charges, maintenance, visitors, accounting and notification templates. The verification script checks the expected demo records and their payment totals immediately after seeding. `Document` is intentionally empty because document records must refer to actual files in `UPLOAD_DIR`; `RevokedToken` is populated by real logout events. The old standalone `init.sql` is no longer used: applying it directly would bypass migration history and omit business constraints.
 
 ### Docker deployment
 

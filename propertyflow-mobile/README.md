@@ -1,6 +1,8 @@
 # PropertyFlow Android application
 
-Landlord/admin React Native client. It is not a tenant-facing app.
+React Native client for owners (ADMIN/MANAGER: properties, tenants, rent, maintenance, visitors, accounting, reports) and tenants (TENANT role, invited from the web app: view invoices, pay online via Razorpay, payment history, maintenance and visitor requests). The navigation is chosen from the signed-in user's role.
+
+Online payments use the native `react-native-razorpay` module, which needs a development build (`npx expo prebuild`) and does not work in Expo Go. Push tokens are registered through `src/utils/deviceToken.ts` once a push provider is configured.
 
 ## Local Android tools
 

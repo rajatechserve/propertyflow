@@ -16,20 +16,44 @@ import { ResourceScreen } from './src/screens/ResourceScreen';
 import { RentCollectionScreen } from './src/screens/RentCollectionScreen';
 import { PaymentsScreen } from './src/screens/PaymentsScreen';
 import { ReportsScreen } from './src/screens/ReportsScreen';
+import { AccountingScreen } from './src/screens/AccountingScreen';
+import { MaintenanceScreen, VisitorsScreen } from './src/screens/OperationsScreens';
+import { TenantHomeScreen, TenantPaymentsScreen, TenantRequestsScreen } from './src/screens/TenantScreens';
 import { ApiError, getProfile, login, logout, setAccessToken } from './src/api/client';
 import { clearSession, setSession } from './src/store/authSlice';
 import { store, type AppDispatch, type RootState } from './src/store/store';
 import { colors } from './src/theme';
 
-type Route = 'dashboard' | 'properties' | 'tenants' | 'collect' | 'payments' | 'reports';
+type Route =
+  | 'dashboard'
+  | 'properties'
+  | 'tenants'
+  | 'collect'
+  | 'payments'
+  | 'reports'
+  | 'maintenance'
+  | 'visitors'
+  | 'accounting'
+  | 'tenantHome'
+  | 'tenantPayments'
+  | 'tenantRequests';
 
-const navigation: { route: Route; label: string }[] = [
+const ownerNavigation: { route: Route; label: string }[] = [
   { route: 'dashboard', label: 'Home' },
   { route: 'properties', label: 'Properties' },
   { route: 'tenants', label: 'Tenants' },
   { route: 'collect', label: 'Collect' },
   { route: 'payments', label: 'Payments' },
+  { route: 'maintenance', label: 'Repairs' },
+  { route: 'visitors', label: 'Visitors' },
+  { route: 'accounting', label: 'Accounts' },
   { route: 'reports', label: 'Reports' },
+];
+
+const tenantNavigation: { route: Route; label: string }[] = [
+  { route: 'tenantHome', label: 'Home' },
+  { route: 'tenantPayments', label: 'Payments' },
+  { route: 'tenantRequests', label: 'Requests' },
 ];
 
 export default function App() {
@@ -111,7 +135,7 @@ function PropertyFlowApp() {
         );
       }
       dispatch(setSession(session));
-      setRoute('dashboard');
+      setRoute(session.user.role === 'TENANT' ? 'tenantHome' : 'dashboard');
     } catch (error) {
       setAuthError(error instanceof Error ? error.message : 'Sign in failed.');
     } finally {
@@ -141,7 +165,7 @@ function PropertyFlowApp() {
       <SafeAreaView style={styles.center}>
         <StatusBar barStyle="dark-content" backgroundColor={colors.background} />
         <ActivityIndicator size="large" color={colors.primary} />
-        <Text style={styles.muted}>Restoring your secure session…</Text>
+        <Text style={styles.muted}>Restoring your secure sessionâ€¦</Text>
       </SafeAreaView>
     );
   }
@@ -154,6 +178,11 @@ function PropertyFlowApp() {
       </SafeAreaView>
     );
   }
+
+  const isTenant = user.role === 'TENANT';
+  const navigation = isTenant ? tenantNavigation : ownerNavigation;
+  // A restored tenant session may start on an owner route; fall back to its first tab.
+  const activeRoute = navigation.some((item) => item.route === route) ? route : navigation[0].route;
 
   return (
     <SafeAreaView style={styles.root}>
@@ -170,28 +199,38 @@ function PropertyFlowApp() {
           onPress={() => void handleLogout()}
           style={styles.signOut}
         >
-          <Text style={styles.signOutText}>{busy ? '…' : 'Sign out'}</Text>
+          <Text style={styles.signOutText}>{busy ? 'â€¦' : 'Sign out'}</Text>
         </TouchableOpacity>
       </View>
       {authError ? <Text style={styles.authError}>{authError}</Text> : null}
       <View style={styles.content}>
-        {route === 'dashboard' ? <DashboardScreen /> : null}
-        {route === 'properties' ? <ResourceScreen kind="properties" /> : null}
-        {route === 'tenants' ? <ResourceScreen kind="tenants" /> : null}
-        {route === 'collect' ? <RentCollectionScreen /> : null}
-        {route === 'payments' ? <PaymentsScreen /> : null}
-        {route === 'reports' ? <ReportsScreen /> : null}
+        {isTenant ? (
+          <>
+            {activeRoute === 'tenantHome' ? <TenantHomeScreen /> : null}
+            {activeRoute === 'tenantPayments' ? <TenantPaymentsScreen /> : null}
+            {activeRoute === 'tenantRequests' ? <TenantRequestsScreen /> : null}
+          </>
+        ) : null}
+        {!isTenant && activeRoute === 'maintenance' ? <MaintenanceScreen /> : null}
+        {!isTenant && activeRoute === 'visitors' ? <VisitorsScreen /> : null}
+        {!isTenant && activeRoute === 'accounting' ? <AccountingScreen /> : null}
+        {activeRoute === 'dashboard' ? <DashboardScreen /> : null}
+        {activeRoute === 'properties' ? <ResourceScreen kind="properties" /> : null}
+        {activeRoute === 'tenants' ? <ResourceScreen kind="tenants" /> : null}
+        {activeRoute === 'collect' ? <RentCollectionScreen /> : null}
+        {activeRoute === 'payments' ? <PaymentsScreen /> : null}
+        {activeRoute === 'reports' ? <ReportsScreen /> : null}
       </View>
       <View style={styles.navigation}>
         {navigation.map((item) => (
           <TouchableOpacity
             key={item.route}
             accessibilityRole="button"
-            accessibilityState={{ selected: route === item.route }}
+            accessibilityState={{ selected: activeRoute === item.route }}
             onPress={() => setRoute(item.route)}
             style={styles.navItem}
           >
-            <Text style={[styles.navLabel, route === item.route && styles.navSelected]}>
+            <Text style={[styles.navLabel, activeRoute === item.route && styles.navSelected]}>
               {item.label}
             </Text>
           </TouchableOpacity>

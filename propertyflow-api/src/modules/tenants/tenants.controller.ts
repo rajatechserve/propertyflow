@@ -18,13 +18,13 @@ export class TenantsController {
 
   @Get()
   @ApiOperation({ summary: 'List tenants (paginated, searchable)' })
-  list(@Query() query: PaginationQueryDto): Promise<Page<Tenant>> {
-    return this.service.list(query);
+  list(@Query() query: PaginationQueryDto, @CurrentUser() user: AuthUser): Promise<Page<Tenant>> {
+    return this.service.list(query, user.id);
   }
 
   @Get(':id')
-  get(@Param('id', uuidPipe()) id: string): Promise<Tenant> {
-    return this.service.get(id);
+  get(@Param('id', uuidPipe()) id: string, @CurrentUser() user: AuthUser): Promise<Tenant> {
+    return this.service.get(id, user.id);
   }
 
   @Post()

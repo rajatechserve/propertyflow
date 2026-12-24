@@ -6,6 +6,7 @@ import { dueDateFor, monthEnd, monthStart, today } from '../../common/utils/date
 import { dec, fmt, withMoney } from '../../common/utils/decimal';
 import { skipOf, toPage } from '../../common/utils/pagination';
 import { PrismaService } from '../../prisma/prisma.service';
+import { OrganizationContextService } from '../organizations/organization-context.service';
 import { GenerateInvoicesDto, ListInvoicesQueryDto } from './invoices.dto';
 
 const MONEY = ['rentAmount', 'paidAmount'] as const;
@@ -32,11 +33,18 @@ export function presentInvoice(invoice: InvoiceFull): InvoiceFull & { balance: s
 export class InvoicesService {
   private readonly logger = new Logger(InvoicesService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly org: OrganizationContextService,
+  ) {}
 
-  async list(query: ListInvoicesQueryDto): Promise<Page<ReturnType<typeof presentInvoice>>> {
+  async list(
+    query: ListInvoicesQueryDto,
+    actor: string,
+  ): Promise<Page<ReturnType<typeof presentInvoice>>> {
+    const { organizationId } = await this.org.resolve(actor);
     await this.markOverdue();
-    const where: Prisma.InvoiceWhereInput = { isDeleted: false };
+    const where: Prisma.InvoiceWhereInput = { isDeleted: false, organizationId };
     if (query.month) where.month = query.month;
     if (query.year) where.year = query.year;
     if (query.status) where.status = query.status;
@@ -65,21 +73,26 @@ export class InvoicesService {
     return toPage(items.map(presentInvoice), total, query.page, query.limit);
   }
 
-  async get(id: string): Promise<ReturnType<typeof presentInvoice>> {
+  async get(id: string, actor: string): Promise<ReturnType<typeof presentInvoice>> {
+    const { organizationId } = await this.org.resolve(actor);
     await this.markOverdue();
     const invoice = await this.prisma.invoice.findFirst({
-      where: { id, isDeleted: false },
+      where: { id, isDeleted: false, organizationId },
       include: INVOICE_INCLUDE,
     });
     if (!invoice) throw new NotFoundException('Invoice not found');
     return presentInvoice(invoice);
   }
 
-  /** Idempotent: one invoice per agreement/month/year; full rent for any overlapping month. */
+  /**
+   * Idempotent: one invoice per agreement/month/year; full rent for any overlapping month.
+   * A null actor (scheduler) generates for every organization.
+   */
   async generate(
     dto: GenerateInvoicesDto,
     actor: string | null,
   ): Promise<{ month: number; year: number; created: number; skipped: number }> {
+    const organizationId = actor ? (await this.org.resolve(actor)).organizationId : undefined;
     const start = monthStart(dto.year, dto.month);
     const end = monthEnd(dto.year, dto.month);
     const agreements = await this.prisma.agreement.findMany({
@@ -88,10 +101,12 @@ export class InvoicesService {
         status: 'ACTIVE',
         startDate: { lte: end },
         endDate: { gte: start },
+        ...(organizationId ? { organizationId } : {}),
       },
     });
     const result = await this.prisma.invoice.createMany({
       data: agreements.map((a) => ({
+        organizationId: a.organizationId,
         agreementId: a.id,
         month: dto.month,
         year: dto.year,

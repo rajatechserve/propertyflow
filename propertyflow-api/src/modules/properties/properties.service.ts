@@ -3,14 +3,19 @@ import { Prisma, Property } from '@prisma/client';
 import { Page } from '../../common/types';
 import { skipOf, toPage } from '../../common/utils/pagination';
 import { PrismaService } from '../../prisma/prisma.service';
+import { OrganizationContextService } from '../organizations/organization-context.service';
 import { CreatePropertyDto, ListPropertiesQueryDto, UpdatePropertyDto } from './properties.dto';
 
 @Injectable()
 export class PropertiesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly org: OrganizationContextService,
+  ) {}
 
-  async list(query: ListPropertiesQueryDto): Promise<Page<Property>> {
-    const where: Prisma.PropertyWhereInput = { isDeleted: false };
+  async list(query: ListPropertiesQueryDto, actor: string): Promise<Page<Property>> {
+    const { organizationId } = await this.org.resolve(actor);
+    const where: Prisma.PropertyWhereInput = { isDeleted: false, organizationId };
     if (query.propertyType) where.propertyType = query.propertyType;
     if (query.search) {
       const contains = { contains: query.search, mode: 'insensitive' as const };
@@ -28,23 +33,30 @@ export class PropertiesService {
     return toPage(items, total, query.page, query.limit);
   }
 
-  async get(id: string): Promise<Property> {
-    const property = await this.prisma.property.findFirst({ where: { id, isDeleted: false } });
+  async get(id: string, actor: string): Promise<Property> {
+    const { organizationId } = await this.org.resolve(actor);
+    const property = await this.prisma.property.findFirst({
+      where: { id, isDeleted: false, organizationId },
+    });
     if (!property) throw new NotFoundException('Property not found');
     return property;
   }
 
-  create(dto: CreatePropertyDto, actor: string): Promise<Property> {
-    return this.prisma.property.create({ data: { ...dto, createdBy: actor, updatedBy: actor } });
+  async create(dto: CreatePropertyDto, actor: string): Promise<Property> {
+    const { organizationId } = await this.org.resolve(actor);
+    await this.org.assertWithinPlan(organizationId, 'property');
+    return this.prisma.property.create({
+      data: { ...dto, organizationId, createdBy: actor, updatedBy: actor },
+    });
   }
 
   async update(id: string, dto: UpdatePropertyDto, actor: string): Promise<Property> {
-    await this.get(id);
+    await this.get(id, actor);
     return this.prisma.property.update({ where: { id }, data: { ...dto, updatedBy: actor } });
   }
 
   async remove(id: string, actor: string): Promise<{ done: boolean }> {
-    await this.get(id);
+    await this.get(id, actor);
     const active = await this.prisma.agreement.count({
       where: { propertyId: id, status: 'ACTIVE', isDeleted: false },
     });

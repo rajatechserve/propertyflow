@@ -17,13 +17,13 @@ export class PropertiesController {
 
   @Get()
   @ApiOperation({ summary: 'List properties (paginated, searchable)' })
-  list(@Query() query: ListPropertiesQueryDto): Promise<Page<Property>> {
-    return this.service.list(query);
+  list(@Query() query: ListPropertiesQueryDto, @CurrentUser() user: AuthUser): Promise<Page<Property>> {
+    return this.service.list(query, user.id);
   }
 
   @Get(':id')
-  get(@Param('id', uuidPipe()) id: string): Promise<Property> {
-    return this.service.get(id);
+  get(@Param('id', uuidPipe()) id: string, @CurrentUser() user: AuthUser): Promise<Property> {
+    return this.service.get(id, user.id);
   }
 
   @Post()
