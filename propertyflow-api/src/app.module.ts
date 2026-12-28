@@ -4,6 +4,7 @@ import { ScheduleModule } from '@nestjs/schedule';
 import { validateEnv } from './config/env';
 import { AgreementsModule } from './modules/agreements/agreements.module';
 import { AccountingModule } from './modules/accounting/accounting.module';
+import { AdminModule } from './modules/admin/admin.module';
 import { InvitationsModule } from './modules/invitations/invitations.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { PortalModule } from './modules/portal/portal.module';
@@ -29,6 +30,7 @@ import { PrismaModule } from './prisma/prisma.module';
     ScheduleModule.forRoot(),
     PrismaModule,
     AuthModule,
+    AdminModule,
     PropertiesModule,
     UnitsModule,
     TenantsModule,

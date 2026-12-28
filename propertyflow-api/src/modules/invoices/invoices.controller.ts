@@ -1,6 +1,7 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { CurrentUser } from '../../common/decorators';
+import { Role } from '@prisma/client';
+import { CurrentUser, Roles } from '../../common/decorators';
 import { uuidPipe } from '../../common/pipes/uuid-param';
 import { ApiErrors } from '../../common/swagger/envelope';
 import { AuthUser } from '../../common/types';
@@ -10,6 +11,7 @@ import { InvoicesService } from './invoices.service';
 @ApiTags('invoices')
 @ApiBearerAuth()
 @ApiErrors()
+@Roles(Role.ADMIN, Role.MANAGER)
 @Controller('invoices')
 export class InvoicesController {
   constructor(private readonly service: InvoicesService) {}

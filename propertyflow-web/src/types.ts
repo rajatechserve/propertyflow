@@ -18,11 +18,18 @@ export const INVOICE_STATUSES: InvoiceStatus[] = ['PENDING', 'PARTIAL', 'PAID', 
 export const PAYMENT_MODES: PaymentMode[] = ['CASH', 'UPI', 'CHEQUE', 'BANK_TRANSFER', 'ONLINE'];
 export const DOCUMENT_TYPES: DocumentType[] = ['AADHAAR', 'PAN', 'RENTAL_AGREEMENT', 'PROPERTY'];
 
-export type Role = string;
+export type Role = 'ADMIN' | 'MANAGER' | 'TENANT';
+
+export const roleLabel = (role?: Role): string => {
+  if (role === 'ADMIN') return 'Administrator';
+  if (role === 'TENANT') return 'Tenant';
+  return 'Property Owner';
+};
 
 export interface User {
   id: string;
   email: string;
+  fullName?: string | null;
   role: Role;
 }
 

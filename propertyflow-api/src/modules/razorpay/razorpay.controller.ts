@@ -1,6 +1,7 @@
 import { Body, Controller, Headers, HttpCode, Post, Req } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { CurrentUser, Public } from '../../common/decorators';
+import { Role } from '@prisma/client';
+import { CurrentUser, Public, Roles } from '../../common/decorators';
 import { ApiErrors } from '../../common/swagger/envelope';
 import { AuthUser } from '../../common/types';
 import { OrganizationContextService } from '../organizations/organization-context.service';
@@ -11,6 +12,7 @@ import { RazorpayService } from './razorpay.service';
 @ApiTags('razorpay')
 @ApiBearerAuth()
 @ApiErrors()
+@Roles(Role.ADMIN, Role.MANAGER)
 @Controller()
 export class RazorpayController {
   constructor(

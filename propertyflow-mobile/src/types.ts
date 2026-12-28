@@ -1,7 +1,9 @@
+export type UserRole = 'ADMIN' | 'MANAGER' | 'TENANT';
+
 export type User = {
   id: string;
   email: string;
-  role: 'ADMIN' | 'MANAGER' | 'TENANT' | string;
+  role: UserRole;
 };
 
 export type MaintenanceRequest = {

@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { Tenant } from '@prisma/client';
-import { CurrentUser } from '../../common/decorators';
+import { Tenant, Role } from '@prisma/client';
+import { CurrentUser, Roles } from '../../common/decorators';
 import { PaginationQueryDto } from '../../common/dto/pagination-query.dto';
 import { uuidPipe } from '../../common/pipes/uuid-param';
 import { ApiErrors } from '../../common/swagger/envelope';
@@ -12,6 +12,7 @@ import { TenantsService } from './tenants.service';
 @ApiTags('tenants')
 @ApiBearerAuth()
 @ApiErrors()
+@Roles(Role.ADMIN, Role.MANAGER)
 @Controller('tenants')
 export class TenantsController {
   constructor(private readonly service: TenantsService) {}

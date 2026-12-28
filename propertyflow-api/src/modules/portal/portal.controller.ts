@@ -1,6 +1,7 @@
 import { Body, Controller, Get, HttpCode, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { CurrentUser } from '../../common/decorators';
+import { Role } from '@prisma/client';
+import { CurrentUser, Roles } from '../../common/decorators';
 import { PaginationQueryDto } from '../../common/dto/pagination-query.dto';
 import { ApiErrors } from '../../common/swagger/envelope';
 import { AuthUser } from '../../common/types';
@@ -11,6 +12,7 @@ import { PortalService } from './portal.service';
 @ApiTags('portal')
 @ApiBearerAuth()
 @ApiErrors()
+@Roles(Role.TENANT)
 @Controller('portal')
 export class PortalController {
   constructor(private readonly service: PortalService) {}

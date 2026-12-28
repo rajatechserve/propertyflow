@@ -1,7 +1,8 @@
 import { Controller, Get, Param, ParseEnumPipe, Query, Res, StreamableFile } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
+import { Role } from '@prisma/client';
 import { Response } from 'express';
-import { CurrentUser } from '../../common/decorators';
+import { CurrentUser, Roles } from '../../common/decorators';
 import { ExportQueryDto, PeriodQueryDto } from '../../common/dto/period-query.dto';
 import { ApiErrors } from '../../common/swagger/envelope';
 import { AuthUser } from '../../common/types';
@@ -19,6 +20,7 @@ const typePipe = () => new ParseEnumPipe(Object.fromEntries(TYPES.map((t) => [t,
 @ApiTags('reports')
 @ApiBearerAuth()
 @ApiErrors()
+@Roles(Role.ADMIN, Role.MANAGER)
 @Controller('reports')
 export class ReportsController {
   constructor(private readonly service: ReportsService) {}

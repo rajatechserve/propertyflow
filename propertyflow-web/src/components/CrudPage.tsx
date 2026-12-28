@@ -18,13 +18,13 @@ import {
   TablePagination,
   TableRow,
   TextField,
-  Typography,
 } from '@mui/material';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState, type ReactNode } from 'react';
 import { del, get, patch, post } from '../api/client';
 import type { Paginated } from '../types';
 import { ApiError, errorMessage, toApiError } from '../utils/errors';
+import PageHeader from './PageHeader';
 
 export type Row = Record<string, unknown> & { id: string };
 
@@ -70,8 +70,18 @@ function RemoteOptions({ field, values, onChange, error }: FieldProps) {
     queryFn: () => get<Paginated<Row>>(remote?.path ?? '', { limit: 100, ...remote?.params }),
     enabled: Boolean(remote),
   });
-  const options = (data?.items ?? []).map((r) => (remote ? remote.toOption(r) : { value: '', label: '' }));
-  return <SelectField field={field} options={options} values={values} onChange={onChange} error={error} />;
+  const options = (data?.items ?? []).map((r) =>
+    remote ? remote.toOption(r) : { value: '', label: '' },
+  );
+  return (
+    <SelectField
+      field={field}
+      options={options}
+      values={values}
+      onChange={onChange}
+      error={error}
+    />
+  );
 }
 
 interface FieldProps {
@@ -165,7 +175,8 @@ export default function CrudPage({
   const listKey = ['crud', path, params, debounced, page, limit];
   const list = useQuery({
     queryKey: listKey,
-    queryFn: () => get<Paginated<Row>>(path, { page: page + 1, limit, search: debounced, ...params }),
+    queryFn: () =>
+      get<Paginated<Row>>(path, { page: page + 1, limit, search: debounced, ...params }),
   });
   const refresh = () => void queryClient.invalidateQueries({ queryKey: ['crud'] });
 
@@ -177,7 +188,10 @@ export default function CrudPage({
           .filter((f) => !(editing && f.createOnly))
           .map((f) => [f.name, values[f.name] ?? ''] as const)
           .filter(([, v]) => v !== '')
-          .map(([n, v]) => [n, fields.find((f) => f.name === n)?.step === '1' ? Number(v) : v] as const),
+          .map(
+            ([n, v]) =>
+              [n, fields.find((f) => f.name === n)?.step === '1' ? Number(v) : v] as const,
+          ),
       );
       return editing && dialog?.row ? patch(`${path}/${dialog.row.id}`, body) : post(path, body);
     },
@@ -215,25 +229,37 @@ export default function CrudPage({
 
   return (
     <Box data-testid={testId}>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 2, flexWrap: 'wrap' }}>
-        <Typography variant="h5" sx={{ flexGrow: 1 }}>
-          {title}
-        </Typography>
-        <TextField
-          size="small"
-          label="Search"
-          type="text"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
-        {canCreate && (
-          <Button variant="contained" startIcon={<AddIcon />} onClick={() => open('create')}>
-            Add {singular}
-          </Button>
-        )}
-      </Box>
-      {list.error && <Alert severity="error" sx={{ mb: 2 }}>{errorMessage(list.error)}</Alert>}
-      {actionError && <Alert severity="error" sx={{ mb: 2 }}>{actionError}</Alert>}
+      <PageHeader
+        eyebrow="Property operations"
+        title={title}
+        actions={
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, flexWrap: 'wrap' }}>
+            <TextField
+              size="small"
+              label={`Search ${title.toLowerCase()}`}
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              sx={{ minWidth: { xs: '100%', sm: 220 } }}
+            />
+            {canCreate && (
+              <Button variant="contained" startIcon={<AddIcon />} onClick={() => open('create')}>
+                Add {singular}
+              </Button>
+            )}
+          </Box>
+        }
+      />
+      {list.error && (
+        <Alert severity="error" sx={{ mb: 2 }}>
+          {errorMessage(list.error)}
+        </Alert>
+      )}
+      {actionError && (
+        <Alert severity="error" sx={{ mb: 2 }}>
+          {actionError}
+        </Alert>
+      )}
       <TableContainer component={Paper}>
         <Table size="small">
           <TableHead>
