@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { errorMessage, listOf } from '../api/client';
+import { errorMessage, listOf } from './api/client';
 
 /** Loads a paginated list with loading/error state and a reload callback. */
 export function useList<T>(path: string) {

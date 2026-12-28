@@ -1,6 +1,7 @@
 import { Body, Controller, Get, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { CurrentUser } from '../../common/decorators';
+import { Role } from '@prisma/client';
+import { CurrentUser, Roles } from '../../common/decorators';
 import { PeriodQueryDto } from '../../common/dto/period-query.dto';
 import { ApiErrors } from '../../common/swagger/envelope';
 import { AuthUser } from '../../common/types';
@@ -15,6 +16,7 @@ import { AccountingService } from './accounting.service';
 @ApiTags('accounting')
 @ApiBearerAuth()
 @ApiErrors()
+@Roles(Role.ADMIN, Role.MANAGER)
 @Controller('accounting')
 export class AccountingController {
   constructor(private readonly service: AccountingService) {}
@@ -37,13 +39,17 @@ export class AccountingController {
   }
 
   @Get('security-deposits')
-  @ApiOperation({ summary: 'Security deposit ledger; includes the balance when filtered by agreement' })
+  @ApiOperation({
+    summary: 'Security deposit ledger; includes the balance when filtered by agreement',
+  })
   deposits(@Query() query: ListDepositsQueryDto, @CurrentUser() user: AuthUser) {
     return this.service.listDeposits(query, user.id);
   }
 
   @Post('security-deposits')
-  @ApiOperation({ summary: 'Receipt, deduction, refund or adjustment; refunds cannot exceed the balance' })
+  @ApiOperation({
+    summary: 'Receipt, deduction, refund or adjustment; refunds cannot exceed the balance',
+  })
   createDeposit(@Body() dto: CreateDepositTransactionDto, @CurrentUser() user: AuthUser) {
     return this.service.createDeposit(dto, user.id);
   }

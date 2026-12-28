@@ -33,7 +33,8 @@ const SIGNATURES: { mime: string; ext: string; match: (b: Buffer) => boolean }[]
 ];
 
 function present(doc: Document): Omit<Document, 'filePath'> & { size: number } {
-  const { filePath: _filePath, ...rest } = doc;
+  const { filePath, ...rest } = doc;
+  void filePath;
   return { ...rest, size: doc.sizeBytes };
 }
 

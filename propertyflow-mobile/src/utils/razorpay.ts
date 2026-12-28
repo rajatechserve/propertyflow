@@ -1,3 +1,4 @@
+import RazorpayCheckout from 'react-native-razorpay';
 import type { CheckoutOrder } from '../types';
 
 export type CheckoutResult = {
@@ -6,21 +7,10 @@ export type CheckoutResult = {
   razorpaySignature: string;
 };
 
-type RazorpayModule = {
-  default: {
-    open: (options: Record<string, unknown>) => Promise<{
-      razorpay_order_id: string;
-      razorpay_payment_id: string;
-      razorpay_signature: string;
-    }>;
-  };
-};
-
 /** Opens native Razorpay Checkout; resolves null when the user cancels. */
 export async function openCheckout(order: CheckoutOrder, description: string): Promise<CheckoutResult | null> {
-  const razorpay = (await import('react-native-razorpay')) as unknown as RazorpayModule;
   try {
-    const response = await razorpay.default.open({
+    const response = await RazorpayCheckout.open({
       key: order.keyId,
       order_id: order.orderId,
       amount: order.amount,

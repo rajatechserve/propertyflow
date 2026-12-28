@@ -13,9 +13,10 @@ import {
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiBody, ApiConsumes, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Role } from '@prisma/client';
 import { Response } from 'express';
 import { MAX_UPLOAD_BYTES } from '../../common/constants';
-import { CurrentUser } from '../../common/decorators';
+import { CurrentUser, Roles } from '../../common/decorators';
 import { uuidPipe } from '../../common/pipes/uuid-param';
 import { ApiErrors } from '../../common/swagger/envelope';
 import { AuthUser } from '../../common/types';
@@ -25,6 +26,7 @@ import { DocumentsService } from './documents.service';
 @ApiTags('documents')
 @ApiBearerAuth()
 @ApiErrors()
+@Roles(Role.ADMIN, Role.MANAGER)
 @Controller('documents')
 export class DocumentsController {
   constructor(private readonly service: DocumentsService) {}

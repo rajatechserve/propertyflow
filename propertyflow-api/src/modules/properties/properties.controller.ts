@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { Property } from '@prisma/client';
-import { CurrentUser } from '../../common/decorators';
+import { Property, Role } from '@prisma/client';
+import { CurrentUser, Roles } from '../../common/decorators';
 import { uuidPipe } from '../../common/pipes/uuid-param';
 import { ApiErrors } from '../../common/swagger/envelope';
 import { AuthUser, Page } from '../../common/types';
@@ -11,13 +11,17 @@ import { PropertiesService } from './properties.service';
 @ApiTags('properties')
 @ApiBearerAuth()
 @ApiErrors()
+@Roles(Role.ADMIN, Role.MANAGER)
 @Controller('properties')
 export class PropertiesController {
   constructor(private readonly service: PropertiesService) {}
 
   @Get()
   @ApiOperation({ summary: 'List properties (paginated, searchable)' })
-  list(@Query() query: ListPropertiesQueryDto, @CurrentUser() user: AuthUser): Promise<Page<Property>> {
+  list(
+    @Query() query: ListPropertiesQueryDto,
+    @CurrentUser() user: AuthUser,
+  ): Promise<Page<Property>> {
     return this.service.list(query, user.id);
   }
 
